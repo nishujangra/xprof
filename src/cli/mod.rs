@@ -24,10 +24,6 @@ pub struct Cli {
     /// Emit machine-readable JSON instead of text.
     #[arg(long, global = true)]
     pub json: bool,
-
-    /// Increase logging detail; repeat for more.
-    // #[arg(short, long, global = true, action = clap::ArgAction::Count)]
-    // pub verbose: u8,
 }
 
 #[derive(Debug, Subcommand)]
