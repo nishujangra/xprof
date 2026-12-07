@@ -53,3 +53,16 @@ fn info_on_unattached_interface_exits_one_with_a_distinct_message() {
         .code(1)
         .stderr(predicate::str::contains("no XDP program attached"));
 }
+
+#[test]
+fn list_json_emits_a_json_array() {
+    // On a clean host this is `[]`; on a host with XDP attached, an array of
+    // objects. Either way it must be JSON, never the text table or message.
+    xprof()
+        .args(["list", "--json"])
+        .assert()
+        .success()
+        .stdout(predicate::str::starts_with("["))
+        .stdout(predicate::str::ends_with("]\n"))
+        .stdout(predicate::str::contains("No XDP programs attached").not());
+}
