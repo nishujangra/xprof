@@ -35,6 +35,7 @@ pub fn run(iface: &str, fmt: OutputFormat) -> Result<()> {
     };
     let mode_str = attach.mode.to_string();
     let id_str = info.id.to_string();
+    let load_time = info.load_time_display();
     let btf_id = info.btf_id_display();
     let func_info = info.func_info_display();
 
@@ -45,6 +46,7 @@ pub fn run(iface: &str, fmt: OutputFormat) -> Result<()> {
             ("Program:", info.name.clone()),
             ("ID:", id_str),
             ("Type:", info.type_name().to_string()),
+            ("Loaded:", load_time),
             ("BTF ID:", btf_id),
             ("Func info:", func_info),
             ("Line info:", line_info.to_string()),
@@ -55,6 +57,7 @@ pub fn run(iface: &str, fmt: OutputFormat) -> Result<()> {
             ("program", &info.name),
             ("id", &id_str),
             ("type", info.type_name()),
+            ("load_time", &load_time),
             ("btf_id", &btf_id),
             ("func_info", &func_info),
             ("line_info", line_info),

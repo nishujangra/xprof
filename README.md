@@ -19,9 +19,8 @@ perf events, no sampling, no BPF program of our own loaded.
 - [x] `xprof list` lists every interface with an XDP program attached
 - [x] each row shows: interface, mode (native/generic/offload), program
       name, program ID
-- [ ] `xprof info eth0` prints prog id, name, type, load time, BTF id
-      presence — load time is tracked internally (`ProgInfo.load_time`)
-      but not yet surfaced in output
+- [x] `xprof info eth0` prints prog id, name, type, load time, BTF id
+      presence
 - [x] non-XDP program types are rejected with a clear error
 - [x] generic-mode XDP is reported, not silently profiled
 - [x] missing CAP_BPF / permissions produce an actionable error, not a
@@ -63,6 +62,7 @@ Mode:         native
 Program:      xdp_cidr
 ID:           142
 Type:         XDP
+Loaded:       2026-12-07T17:30:47Z
 BTF ID:       37
 Func info:    4 records
 Line info:    available

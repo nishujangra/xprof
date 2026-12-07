@@ -7,7 +7,7 @@
 //! owned data so no fd outlives the call.
 
 use std::os::fd::{AsFd, AsRawFd};
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use aya::programs::ProgramInfo;
 use aya_obj::generated::bpf_prog_type;
@@ -66,6 +66,15 @@ impl ProgInfo {
     pub fn btf_id_display(&self) -> String {
         match self.btf_id {
             Some(id) => id.to_string(),
+            None => "-".to_string(),
+        }
+    }
+
+    /// Load time for output, as an RFC 3339 UTC timestamp such as
+    /// `2026-12-07T17:30:47Z`, or `-` when the kernel did not report one.
+    pub fn load_time_display(&self) -> String {
+        match self.load_time {
+            Some(t) => rfc3339_utc(t),
             None => "-".to_string(),
         }
     }
@@ -149,6 +158,29 @@ pub fn info_for_id(id: u32) -> Result<ProgInfo> {
     })
 }
 
+/// Format `t` as `YYYY-MM-DDTHH:MM:SSZ` in UTC, to whole seconds.
+///
+/// Hand-rolled to avoid a date crate for one timestamp. The date conversion is
+/// Howard Hinnant's `civil_from_days`. Times before the epoch clamp to it: a
+/// BPF program cannot have been loaded before 1970.
+fn rfc3339_utc(t: SystemTime) -> String {
+    let secs = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let (days, rem) = (secs / 86_400, secs % 86_400);
+    let (hh, mm, ss) = (rem / 3600, rem % 3600 / 60, rem % 60);
+
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+
+    format!("{year:04}-{month:02}-{day:02}T{hh:02}:{mm:02}:{ss:02}Z")
+}
+
 /// Fail unless `info` is a `BPF_PROG_TYPE_XDP` program.
 ///
 /// A metadata fact: what the program *is*, independent of how it is attached.
@@ -230,6 +262,31 @@ mod tests {
             nr_func_info: 4,
             nr_line_info: 12,
         }
+    }
+
+    #[test]
+    fn load_time_renders_as_utc_timestamp() {
+        let at = |secs| ProgInfo {
+            load_time: Some(UNIX_EPOCH + std::time::Duration::from_secs(secs)),
+            ..xdp_prog()
+        };
+
+        assert_eq!(at(0).load_time_display(), "1970-01-01T00:00:00Z");
+        // Leap day, and a time of day with every field non-zero.
+        assert_eq!(
+            at(1_709_210_096).load_time_display(),
+            "2024-02-29T12:34:56Z"
+        );
+        // Last second of a year.
+        assert_eq!(
+            at(1_798_761_599).load_time_display(),
+            "2026-12-31T23:59:59Z"
+        );
+    }
+
+    #[test]
+    fn missing_load_time_renders_as_dash() {
+        assert_eq!(xdp_prog().load_time_display(), "-");
     }
 
     #[test]
