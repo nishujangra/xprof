@@ -7,13 +7,14 @@
 //! unable to discover why `info` later rejects it. Enforcement belongs in
 //! `info` and in profiling, not here.
 
+use crate::cli::output::OutputFormat;
 use crate::discovery::{link, mode};
 use crate::error::Result;
 use crate::metadata::prog_info;
-use crate::render::table;
+use crate::render::{json, table};
 
 /// Run `xprof list`.
-pub fn run(_fmt: crate::cli::output::OutputFormat) -> Result<()> {
+pub fn run(fmt: OutputFormat) -> Result<()> {
     let rows: Vec<Vec<String>> = link::list_links()?
         .into_iter()
         .filter_map(|l| mode::detect(&l).ok().flatten().map(|attach| (l, attach)))
@@ -34,17 +35,17 @@ pub fn run(_fmt: crate::cli::output::OutputFormat) -> Result<()> {
         })
         .collect();
 
-    if rows.is_empty() {
+    let out = match fmt {
+        // Same keys as `info`, so a script can join the two outputs.
+        // An empty host is `[]`, not a message: scripts parse it either way.
+        OutputFormat::Json => json::write_array(&["interface", "mode", "program", "id"], &rows),
         // Not an error: a host with no XDP programs attached is an entirely
         // normal state, and `list` exits 0 for it.
-        println!("No XDP programs attached.");
-        return Ok(());
-    }
+        OutputFormat::Text if rows.is_empty() => "No XDP programs attached.\n".to_string(),
+        OutputFormat::Text => table::write_table(&["Interface", "Mode", "Program", "ID"], &rows),
+    };
 
-    print!(
-        "{}",
-        table::write_table(&["Interface", "Mode", "Program", "ID"], &rows)
-    );
+    print!("{out}");
 
     Ok(())
 }

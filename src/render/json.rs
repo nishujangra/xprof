@@ -2,17 +2,39 @@
 
 //! Minimal JSON object rendering.
 //!
-//! One object, string-valued fields, written by hand: xprof has no `serde`
-//! dependency, and a label/value report does not need one.
+//! Flat objects with string-valued fields, written by hand: xprof has no
+//! `serde` dependency, and a label/value report does not need one.
 
 /// Render `fields` as a single flat JSON object, in the given order.
 pub fn write_object(fields: &[(&str, &str)]) -> String {
+    format!("{}\n", object(fields))
+}
+
+/// Render `rows` as a JSON array of flat objects, one per row, each with the
+/// same `keys` in the given order. No rows renders as `[]`.
+pub fn write_array(keys: &[&str], rows: &[Vec<String>]) -> String {
+    let objects: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            let fields: Vec<(&str, &str)> = keys
+                .iter()
+                .zip(row)
+                .map(|(key, value)| (*key, value.as_str()))
+                .collect();
+            object(&fields)
+        })
+        .collect();
+
+    format!("[{}]\n", objects.join(","))
+}
+
+fn object(fields: &[(&str, &str)]) -> String {
     let body: Vec<String> = fields
         .iter()
         .map(|(key, value)| format!("\"{}\":\"{}\"", escape(key), escape(value)))
         .collect();
 
-    format!("{{{}}}\n", body.join(","))
+    format!("{{{}}}", body.join(","))
 }
 
 /// Escape the characters that would otherwise break a JSON string: quotes,
@@ -45,5 +67,23 @@ mod tests {
     fn escapes_quotes_and_backslashes() {
         let out = write_object(&[("name", "weird\"name\\here")]);
         assert_eq!(out, "{\"name\":\"weird\\\"name\\\\here\"}\n");
+    }
+
+    #[test]
+    fn renders_rows_as_array_of_objects() {
+        let rows = vec![
+            vec!["eth0".to_string(), "142".to_string()],
+            vec!["eth1".to_string(), "143".to_string()],
+        ];
+        let out = write_array(&["interface", "id"], &rows);
+        assert_eq!(
+            out,
+            "[{\"interface\":\"eth0\",\"id\":\"142\"},{\"interface\":\"eth1\",\"id\":\"143\"}]\n"
+        );
+    }
+
+    #[test]
+    fn renders_no_rows_as_empty_array() {
+        assert_eq!(write_array(&["interface"], &[]), "[]\n");
     }
 }
